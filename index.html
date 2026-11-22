@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>대칭 퍼즐</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+/* Layout: one centered column — drafting-table board is the hero, controls above, rules below */
+:root{
+  --bg:#eef1f4; --board:#f8fafc; --grid:#d6dee7; --grid-strong:#b9c6d4;
+  --ink:#1c2632; --muted:#5b6978; --line:#cfd8e2; --accent:#2f5bd3; --ok:#1d8a4b; --warn:#b8571c;
+  --edge:#1c2632; --p0:#16877f; --p1:#e2a11b; --p2:#d24f6a;
+  --f-display:"Black Han Sans","IBM Plex Sans KR",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11151a; --board:#182029; --grid:#26303b; --grid-strong:#35414e;
+  --ink:#e5ecf3; --muted:#93a2b2; --line:#2b3642; --accent:#7ea4ff; --ok:#4cc480; --warn:#f0965a;
+  --edge:#0b0f13; --p0:#2bb3a6; --p1:#f0b83c; --p2:#ec6f88; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11151a; --board:#182029; --grid:#26303b; --grid-strong:#35414e;
+  --ink:#e5ecf3; --muted:#93a2b2; --line:#2b3642; --accent:#7ea4ff; --ok:#4cc480; --warn:#f0965a;
+  --edge:#0b0f13; --p0:#2bb3a6; --p1:#f0b83c; --p2:#ec6f88; color-scheme:dark}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:720px;margin:0 auto;padding-block:24px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-direction:column;gap:4px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+h1{font-family:var(--f-display);font-weight:400;font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;letter-spacing:.01em}
+.lede{margin:0;color:var(--muted);max-width:60ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);border-radius:0}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+button{font:inherit;font-size:14px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--board);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--grid-strong)}
+button:focus-visible,svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.actions{display:flex;gap:8px}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--board);font-weight:600}
+.status{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;min-height:28px}
+#msg{font-weight:600}
+#msg[data-s="solved"]{color:var(--ok)}
+#msg[data-s="overlap"],#msg[data-s="apart"]{color:var(--warn)}
+.clock{font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.clock b{color:var(--ink);font-weight:500;font-size:18px}
+.stage{border:1px solid var(--line);border-radius:10px;background:var(--board);overflow:hidden;transition:box-shadow .3s}
+.stage.win{box-shadow:0 0 0 3px var(--ok)}
+svg#board{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.gl{stroke:var(--grid);stroke-width:1}
+.gl.major{stroke:var(--grid-strong)}
+.piece{cursor:grab;opacity:.93}
+.piece.drag{cursor:grabbing;opacity:.8}
+.piece .fill{stroke-width:1.2;stroke-linejoin:round}
+.piece .edge{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round}
+.piece.sel .edge{stroke-width:3.2}
+.p0 .fill{fill:var(--p0);stroke:var(--p0)} .p1 .fill{fill:var(--p1);stroke:var(--p1)} .p2 .fill{fill:var(--p2);stroke:var(--p2)}
+#axis line{stroke:var(--ok);stroke-width:3;stroke-dasharray:10 7;stroke-linecap:round}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.rules li{border-top:2px solid var(--line);padding-top:8px;color:var(--muted);font-size:14px}
+.rules li strong{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--board)}
+.note{font-size:12px;color:var(--muted);margin:0}
+@media (prefers-reduced-motion: reduce){.stage{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">유배지 매치 연습판</span>
+    <h1>대칭 퍼즐</h1>
+    <p class="lede">조각 세 개를 옮기고 돌려서 거울처럼 접히는 하나의 도형을 만드세요. 대칭축은 세로, 가로, 대각선 어느 쪽이든 됩니다.</p>
+  </header>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="난이도">
+      <button id="d-easy" data-d="easy">쉬움</button>
+      <button id="d-normal" data-d="normal">보통</button>
+      <button id="d-hard" data-d="hard">어려움</button>
+    </div>
+    <div class="actions">
+      <button id="btn-sol">해답 보기</button>
+      <button id="btn-new" class="primary">새 퍼즐</button>
+    </div>
+  </div>
+
+  <div class="status">
+    <span id="msg" aria-live="polite">조각을 끌어서 맞춰 보세요</span>
+    <span class="clock"><b id="time">00:00.0</b> · 최고 <span id="best">—</span></span>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg id="board" tabindex="0" aria-label="퍼즐 판. 조각을 끌어 옮기고, 탭해서 90도 회전합니다.">
+      <g id="grid"></g><g id="axis"></g><g id="pieces"></g>
+    </svg>
+  </div>
+
+  <ul class="rules">
+    <li><strong>옮기기</strong>조각을 끌면 칸에 맞춰 붙습니다. 선택한 조각은 방향키로도 움직입니다.</li>
+    <li><strong>돌리기</strong>조각을 탭하거나 <kbd>R</kbd>을 누르면 시계 방향으로 90° 돌아갑니다. 뒤집기는 없습니다.</li>
+    <li><strong>완성 조건</strong>세 조각이 겹치지 않고 변으로 붙어 한 덩어리가 되어야 하며, 선대칭이어야 합니다. 구멍이 있어도 됩니다.</li>
+  </ul>
+  <p class="note">방송 매치를 가볍게 재현한 팬 제작 연습판이라 실제 규칙과 다를 수 있습니다. 조각은 칸 단위로 움직이고 90°씩 돌아갑니다.</p>
+</div>
+
+<script>
+(()=>{
+const C=40, NS="http://www.w3.org/2000/svg";
+const DIFF={
+  easy:  {hw:3,h:4,n:[4,5],  ch:.25,gw:10,gh:9},
+  normal:{hw:4,h:5,n:[6,8],  ch:.45,gw:12,gh:10},
+  hard:  {hw:5,h:6,n:[9,12], ch:.6, gw:14,gh:12},
+};
+// quarter = [cellX, cellY, q]  q: 0=N 1=E 2=S 3=W triangle of the cell
+const NB=[[0,-1,2],[1,0,3],[0,1,0],[-1,0,1]];
+const K=(x,y,q)=>x+","+y+","+q;
+const rnd=n=>Math.floor(Math.random()*n);
+const mins=qs=>{let a=Infinity,b=Infinity;for(const[x,y]of qs){if(x<a)a=x;if(y<b)b=y}return[a,b]};
+const norm=qs=>{const[a,b]=mins(qs);return qs.map(([x,y,q])=>[x-a,y-b,q])};
+const rot90=qs=>norm(qs.map(([x,y,q])=>[-y-1,x,(q+1)%4]));
+const dims=qs=>{let w=0,h=0;for(const[x,y]of qs){w=Math.max(w,x+1);h=Math.max(h,y+1)}return[w,h]};
+const qNeighbors=(x,y,q)=>{const[dx,dy,oq]=NB[q];return[[x,y,(q+1)%4],[x,y,(q+3)%4],[x+dx,y+dy,oq]]};
+function connected(qs){
+  if(!qs.length)return false;
+  const set=new Set(qs.map(a=>K(...a))),seen=new Set([K(...qs[0])]),st=[qs[0]];
+  while(st.length){const[x,y,q]=st.pop();for(const n of qNeighbors(x,y,q)){const k=K(...n);if(set.has(k)&&!seen.has(k)){seen.add(k);st.push(n)}}}
+  return seen.size===set.size;
+}
+
+function generate(cfg){
+  const MIRQ=[0,3,2,1], CORNERS=[[0,3],[0,1],[2,1],[2,3]];
+  for(let t=0;t<800;t++){
+    const target=cfg.n[0]+rnd(cfg.n[1]-cfg.n[0]+1);
+    const cells=new Set(),list=[];
+    const add=(x,y)=>{cells.add(x+","+y);list.push([x,y])};
+    add(-1,rnd(cfg.h));
+    for(let g=0;list.length<target&&g<600;g++){
+      const[x,y]=list[rnd(list.length)],[dx,dy]=NB[rnd(4)],nx=x+dx,ny=y+dy;
+      if(nx<-cfg.hw||nx>-1||ny<0||ny>=cfg.h||cells.has(nx+","+ny))continue;
+      add(nx,ny);
+    }
+    const full=new Set(cells);for(const[x,y]of list)full.add((-x-1)+","+y);
+    const has=(x,y)=>full.has(x+","+y);
+    const qmap=new Map();for(const k of full)qmap.set(k,new Set([0,1,2,3]));
+    for(const[x,y]of list){
+      if(Math.random()>cfg.ch)continue;
+      const opts=CORNERS.filter(([a,b])=>!has(x+NB[a][0],y+NB[a][1])&&!has(x+NB[b][0],y+NB[b][1]));
+      if(!opts.length)continue;
+      const[a,b]=opts[rnd(opts.length)];
+      const s=qmap.get(x+","+y);s.delete(a);s.delete(b);
+      const m=qmap.get((-x-1)+","+y);m.delete(MIRQ[a]);m.delete(MIRQ[b]);
+    }
+    const allQ=[];for(const[ck,s]of qmap){const[x,y]=ck.split(",").map(Number);for(const q of s)allQ.push([x,y,q])}
+    if(!connected(allQ))continue;
+    // split into half-cell units
+    const units=[],qUnit=new Map();
+    for(const[ck,s]of qmap){
+      const[x,y]=ck.split(",").map(Number);
+      const groups=s.size===4?(Math.random()<.5?[[0,3],[1,2]]:[[0,1],[2,3]]):[[...s]];
+      const ids=[];
+      for(const g of groups){const id=units.length;units.push({qs:g.map(q=>[x,y,q]),mates:[]});ids.push(id);for(const q of g)qUnit.set(K(x,y,q),id)}
+      if(ids.length===2){units[ids[0]].mates.push(ids[1]);units[ids[1]].mates.push(ids[0])}
+    }
+    if(units.length<7)continue;
+    units.forEach((u,i)=>{u.adj=new Set();for(const[x,y,q]of u.qs)for(const n of qNeighbors(x,y,q)){const j=qUnit.get(K(...n));if(j!==undefined&&j!==i)u.adj.add(j)}});
+    const owner=new Array(units.length).fill(-1),seeds=new Set();
+    while(seeds.size<3)seeds.add(rnd(units.length));
+    const parts=[[],[],[]];[...seeds].forEach((s,i)=>{owner[s]=i;parts[i].push(s)});
+    let left=units.length-3;
+    while(left>0){
+      const order=[0,1,2].map(i=>[i,parts[i].length+Math.random()*2]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
+      let grew=false;
+      for(const pi of order){
+        const fr=[],mates=[];
+        for(const u of parts[pi])for(const j of units[u].adj)if(owner[j]===-1){fr.push(j);if(units[u].mates.includes(j))mates.push(j)}
+        if(!fr.length)continue;
+        const pick=mates.length&&Math.random()<.8?mates[rnd(mates.length)]:fr[rnd(fr.length)];
+        owner[pick]=pi;parts[pi].push(pick);left--;grew=true;break;
+      }
+      if(!grew)break;
+    }
+    if(left>0)continue;
+    if(Math.min(...parts.map(p=>p.length))<Math.max(2,Math.floor(units.length/5)))continue;
+    return parts.map(p=>p.flatMap(u=>units[u].qs));
+  }
+  return null;
+}
+
+const REFL=[
+  {name:"세로",  f:(x,y)=>[-x-1,y],     q:[0,3,2,1],dir:[0,1]},
+  {name:"가로",  f:(x,y)=>[x,-y-1],     q:[2,1,0,3],dir:[1,0]},
+  {name:"대각선",f:(x,y)=>[y,x],        q:[3,2,1,0],dir:[1,1]},
+  {name:"대각선",f:(x,y)=>[-y-1,-x-1],  q:[1,0,3,2],dir:[1,-1]},
+];
+
+// ---------- state ----------
+let diff="normal",GW=12,GH=10,pieces=[],sel=null,t0=0,elapsed=0,running=false,solved=false,gaveUp=false;
+try{const d=localStorage.getItem("sym-diff");if(d&&DIFF[d])diff=d}catch(e){}
+const $=id=>document.getElementById(id);
+const svg=$("board"),gPieces=$("pieces"),gAxis=$("axis"),gGrid=$("grid");
+const cur=p=>p.rots[p.rot].map(([x,y,q])=>[x+p.ox,y+p.oy,q]);
+
+function newGame(){
+  const cfg=DIFF[diff];GW=cfg.gw;GH=cfg.gh;
+  let pq=null;while(!pq)pq=generate(cfg);
+  const all=pq.flat(),[mx,my]=mins(all);let Mx=0,My=0;for(const[x,y]of all){Mx=Math.max(Mx,x);My=Math.max(My,y)}
+  const sx=Math.floor((GW-(Mx-mx+1))/2)-mx,sy=Math.floor((GH-(My-my+1))/2)-my;
+  pieces=pq.map((qs,i)=>{const[a,b]=mins(qs);const rots=[norm(qs)];for(let r=1;r<4;r++)rots.push(rot90(rots[r-1]));return{id:i,rots,rot:0,ox:0,oy:0,sol:{ox:a+sx,oy:b+sy}}});
+  scatter();
+  sel=null;solved=false;gaveUp=false;elapsed=0;t0=performance.now();running=true;
+  drawGrid();renderAll();check();showBest();
+  const m=$("msg");m.textContent="조각을 끌어서 맞춰 보세요";m.dataset.s="";
+}
+function scatter(){
+  for(const margin of[1,0])for(let t=0;t<400;t++){
+    const occ=new Set();let ok=true;
+    for(const p of pieces){
+      p.rot=rnd(4);const[w,h]=dims(p.rots[p.rot]);let placed=false;
+      for(let k=0;k<80&&!placed;k++){
+        const ox=rnd(GW-w+1),oy=rnd(GH-h+1);
+        const cs=[...new Set(p.rots[p.rot].map(([x,y])=>(x+ox)+","+(y+oy)))];
+        if(cs.some(c=>occ.has(c)))continue;
+        for(const c of cs){const[x,y]=c.split(",").map(Number);for(let dx=-margin;dx<=margin;dx++)for(let dy=-margin;dy<=margin;dy++)occ.add((x+dx)+","+(y+dy))}
+        p.ox=ox;p.oy=oy;placed=true;
+      }
+      if(!placed){ok=false;break}
+    }
+    if(ok&&evaluate().state!=="solved")return;
+  }
+}
+function evaluate(){
+  const all=[],seen=new Set();let overlap=false;
+  for(const p of pieces)for(const a of cur(p)){const k=K(...a);if(seen.has(k))overlap=true;seen.add(k);all.push(a)}
+  if(overlap)return{state:"overlap"};
+  if(!connected(all))return{state:"apart"};
+  const[sx,sy]=mins(all);
+  for(const r of REFL){
+    const R=all.map(([x,y,q])=>{const[a,b]=r.f(x,y);return[a,b,r.q[q]]});
+    const[rx,ry]=mins(R),tx=sx-rx,ty=sy-ry;
+    if(R.every(([x,y,q])=>seen.has(K(x+tx,y+ty,q))))return{state:"solved",r,mx:tx/2,my:ty/2};
+  }
+  return{state:"asym"};
+}
+
+// ---------- render ----------
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function drawGrid(){
+  svg.setAttribute("viewBox",`0 0 ${GW*C} ${GH*C}`);
+  gGrid.innerHTML="";
+  for(let x=0;x<=GW;x++)el("line",{x1:x*C,y1:0,x2:x*C,y2:GH*C,class:"gl"+(x%2?"":" major")},gGrid);
+  for(let y=0;y<=GH;y++)el("line",{x1:0,y1:y*C,x2:GW*C,y2:y*C,class:"gl"+(y%2?"":" major")},gGrid);
+}
+function tri(x,y,q){const c=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]];return[c[q],c[(q+1)%4],[x+.5,y+.5]]}
+function renderPiece(p){
+  let g=gPieces.querySelector(`[data-id="${p.id}"]`);
+  if(!g){g=el("g",{"data-id":p.id,class:"piece p"+p.id},gPieces)}
+  g.innerHTML="";
+  const qs=p.rots[p.rot];let d="";const cnt=new Map();
+  for(const[x,y,q]of qs){
+    const t=tri(x,y,q);
+    d+=`M${t[0][0]*C} ${t[0][1]*C}L${t[1][0]*C} ${t[1][1]*C}L${t[2][0]*C} ${t[2][1]*C}Z`;
+    for(let i=0;i<3;i++){const a=t[i],b=t[(i+1)%3];const ka=a.join(":"),kb=b.join(":");const k=ka<kb?ka+"|"+kb:kb+"|"+ka;cnt.set(k,(cnt.get(k)||0)+1)}
+  }
+  let e="";for(const[k,n]of cnt)if(n===1){const[a,b]=k.split("|").map(s=>s.split(":").map(Number));e+=`M${a[0]*C} ${a[1]*C}L${b[0]*C} ${b[1]*C}`}
+  el("path",{d,class:"fill"},g);el("path",{d:e,class:"edge"},g);
+  g.setAttribute("transform",`translate(${p.ox*C} ${p.oy*C})`);
+  g.classList.toggle("sel",sel===p.id);
+}
+function renderAll(){for(const p of pieces)renderPiece(p)}
+const MSG={overlap:"조각이 겹쳐 있어요",apart:"조각이 모두 변으로 이어져야 해요",asym:"아직 대칭이 아니에요"};
+function check(){
+  const r=evaluate(),m=$("msg");
+  gAxis.innerHTML="";
+  if(r.state==="solved"){
+    const[dx,dy]=r.r.dir,L=(GW+GH)*C,cx=r.mx*C,cy=r.my*C;
+    el("line",{x1:cx-dx*L,y1:cy-dy*L,x2:cx+dx*L,y2:cy+dy*L},gAxis);
+    if(!solved){
+      solved=true;
+      if(running){running=false;elapsed=performance.now()-t0;tick()}
+      if(!gaveUp)saveBest(elapsed);
+    }
+    m.textContent=gaveUp?`해답 · ${r.r.name} 축`:`완성! ${r.r.name} 축으로 대칭입니다`;
+  }else{
+    m.textContent=MSG[r.state];
+  }
+  m.dataset.s=r.state;
+  $("stage").classList.toggle("win",r.state==="solved");
+}
+
+// ---------- timer & best ----------
+const fmt=ms=>{const s=ms/1000,mm=Math.floor(s/60),ss=(s%60).toFixed(1).padStart(4,"0");return String(mm).padStart(2,"0")+":"+ss};
+function tick(){$("time").textContent=fmt(running?performance.now()-t0:elapsed)}
+setInterval(()=>{if(running)tick()},100);
+function getBest(){try{const v=localStorage.getItem("sym-best-"+diff);return v?+v:null}catch(e){return null}}
+function saveBest(ms){const b=getBest();if(b===null||ms<b){try{localStorage.setItem("sym-best-"+diff,String(ms))}catch(e){}}showBest()}
+function showBest(){const b=getBest();$("best").textContent=b===null?"—":fmt(b)}
+
+// ---------- interaction ----------
+function clamp(p){const[w,h]=dims(p.rots[p.rot]);p.ox=Math.max(0,Math.min(GW-w,p.ox));p.oy=Math.max(0,Math.min(GH-h,p.oy))}
+function rotate(p){
+  const[w0,h0]=dims(p.rots[p.rot]);p.rot=(p.rot+1)%4;const[w1,h1]=dims(p.rots[p.rot]);
+  p.ox+=Math.round((w0-w1)/2);p.oy+=Math.round((h0-h1)/2);clamp(p);
+}
+function select(id){sel=id;for(const g of gPieces.children)g.classList.toggle("sel",+g.dataset.id===id)}
+function svgPt(e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+let drag=null;
+svg.addEventListener("pointerdown",e=>{
+  const g=e.target.closest(".piece");if(!g)return;
+  e.preventDefault();
+  const p=pieces[+g.dataset.id];gPieces.appendChild(g);select(p.id);
+  drag={p,g,start:svgPt(e),ox:p.ox,oy:p.oy,moved:false,dx:0,dy:0};
+  svg.setPointerCapture(e.pointerId);g.classList.add("drag");
+});
+svg.addEventListener("pointermove",e=>{
+  if(!drag)return;const pt=svgPt(e);
+  drag.dx=(pt.x-drag.start.x)/C;drag.dy=(pt.y-drag.start.y)/C;
+  if(Math.hypot(drag.dx,drag.dy)>.2)drag.moved=true;
+  drag.g.setAttribute("transform",`translate(${(drag.ox+drag.dx)*C} ${(drag.oy+drag.dy)*C})`);
+});
+function endDrag(){
+  if(!drag)return;const{p,g}=drag;g.classList.remove("drag");
+  if(drag.moved){p.ox=Math.round(drag.ox+drag.dx);p.oy=Math.round(drag.oy+drag.dy);clamp(p)}
+  else rotate(p);
+  drag=null;renderPiece(p);check();
+}
+svg.addEventListener("pointerup",endDrag);
+svg.addEventListener("pointercancel",endDrag);
+svg.addEventListener("keydown",e=>{
+  if(sel===null){if(/^(Arrow|r|R| )/.test(e.key)){select(0)}else return}
+  const p=pieces[sel];const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(mv){p.ox+=mv[0];p.oy+=mv[1];clamp(p)}
+  else if(e.key==="r"||e.key==="R"||e.key===" ")rotate(p);
+  else if(e.key==="Tab"&&!e.shiftKey&&sel<2){select(sel+1);e.preventDefault();return}
+  else return;
+  e.preventDefault();renderPiece(p);check();
+});
+
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
+  diff=b.dataset.d;try{localStorage.setItem("sym-diff",diff)}catch(e){}
+  syncSeg();newGame();
+}));
+function syncSeg(){document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.d===diff)))}
+$("btn-new").addEventListener("click",newGame);
+$("btn-sol").addEventListener("click",()=>{
+  if(!solved){gaveUp=true;running=false;elapsed=performance.now()-t0;tick()}
+  for(const p of pieces){p.rot=0;p.ox=p.sol.ox;p.oy=p.sol.oy}
+  renderAll();check();
+});
+
+syncSeg();newGame();
+})();
+</script>
+</body>
+</html>
