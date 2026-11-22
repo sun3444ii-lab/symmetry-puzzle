@@ -104,7 +104,7 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
   <ul class="rules">
     <li><strong>옮기기</strong>조각을 끌면 칸에 맞춰 붙습니다. 선택한 조각은 방향키로도 움직입니다.</li>
     <li><strong>돌리기</strong>조각을 탭하거나 <kbd>R</kbd>을 누르면 시계 방향으로 90° 돌아갑니다. 뒤집기는 없습니다.</li>
-    <li><strong>완성 조건</strong>세 조각이 겹치지 않고 변으로 붙어 한 덩어리가 되어야 하며, 선대칭이어야 합니다. 구멍이 있어도 됩니다.</li>
+    <li><strong>완성 조건</strong>세 조각이 겹치지 않고 변으로 붙어 한 덩어리가 되어야 하며, 선대칭이어야 합니다. 구멍이 있어도 됩니다. 어려움에서는 정답 자체에 구멍이 생길 수 있습니다.</li>
   </ul>
   <p class="note">방송 매치를 가볍게 재현한 팬 제작 연습판이라 실제 규칙과 다를 수 있습니다. 조각은 칸 단위로 움직이고 90°씩 돌아갑니다.</p>
 </div>
@@ -113,9 +113,9 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
 (()=>{
 const C=40, NS="http://www.w3.org/2000/svg";
 const DIFF={
-  easy:  {hw:3,h:4,n:[4,5],  ch:.25,gw:10,gh:9},
-  normal:{hw:4,h:5,n:[6,8],  ch:.45,gw:12,gh:10},
-  hard:  {hw:5,h:6,n:[9,12], ch:.6, gw:14,gh:12},
+  easy:  {hw:3,h:4,n:[4,5],  ch:.25,gw:10,gh:9, holes:false},
+  normal:{hw:4,h:5,n:[6,8],  ch:.45,gw:12,gh:10,holes:false},
+  hard:  {hw:5,h:6,n:[9,12], ch:.6, gw:14,gh:12,holes:true},
 };
 // quarter = [cellX, cellY, q]  q: 0=N 1=E 2=S 3=W triangle of the cell
 const NB=[[0,-1,2],[1,0,3],[0,1,0],[-1,0,1]];
@@ -131,6 +131,19 @@ function connected(qs){
   const set=new Set(qs.map(a=>K(...a))),seen=new Set([K(...qs[0])]),st=[qs[0]];
   while(st.length){const[x,y,q]=st.pop();for(const n of qNeighbors(x,y,q)){const k=K(...n);if(set.has(k)&&!seen.has(k)){seen.add(k);st.push(n)}}}
   return seen.size===set.size;
+}
+
+// true if the shape encloses empty space (flood the outside through empty triangles)
+function hasHole(qs){
+  const set=new Set(qs.map(a=>K(...a)));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const[x,y]of qs){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+  x0--;y0--;x1++;y1++;
+  const inBox=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1;
+  const start=[x0,y0,0],seen=new Set([K(...start)]),st=[start];
+  while(st.length){const[x,y,q]=st.pop();for(const n of qNeighbors(x,y,q)){const k=K(...n);if(inBox(n[0],n[1])&&!set.has(k)&&!seen.has(k)){seen.add(k);st.push(n)}}}
+  const total=(x1-x0+1)*(y1-y0+1)*4;
+  return seen.size+set.size<total;
 }
 
 function generate(cfg){
@@ -158,6 +171,7 @@ function generate(cfg){
     }
     const allQ=[];for(const[ck,s]of qmap){const[x,y]=ck.split(",").map(Number);for(const q of s)allQ.push([x,y,q])}
     if(!connected(allQ))continue;
+    if(!cfg.holes&&hasHole(allQ))continue;
     // split into half-cell units
     const units=[],qUnit=new Map();
     for(const[ck,s]of qmap){
