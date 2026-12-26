@@ -13,7 +13,7 @@
 :root{
   --bg:#eef1f4; --board:#f8fafc; --grid:#d6dee7; --grid-strong:#b9c6d4;
   --ink:#1c2632; --muted:#5b6978; --line:#cfd8e2; --accent:#2f5bd3; --ok:#1d8a4b; --warn:#b8571c;
-  --edge:#1c2632; --p0:#16877f; --p1:#e2a11b; --p2:#d24f6a;
+  --edge:#1c2632; --p0:#16877f; --p1:#e2a11b; --p2:#d24f6a; --p3:#7a5fd0;
   --f-display:"Black Han Sans","IBM Plex Sans KR",system-ui,sans-serif;
   --f-body:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -21,11 +21,11 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#11151a; --board:#182029; --grid:#26303b; --grid-strong:#35414e;
   --ink:#e5ecf3; --muted:#93a2b2; --line:#2b3642; --accent:#7ea4ff; --ok:#4cc480; --warn:#f0965a;
-  --edge:#0b0f13; --p0:#2bb3a6; --p1:#f0b83c; --p2:#ec6f88; color-scheme:dark}}
+  --edge:#0b0f13; --p0:#2bb3a6; --p1:#f0b83c; --p2:#ec6f88; --p3:#a68cf5; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#11151a; --board:#182029; --grid:#26303b; --grid-strong:#35414e;
   --ink:#e5ecf3; --muted:#93a2b2; --line:#2b3642; --accent:#7ea4ff; --ok:#4cc480; --warn:#f0965a;
-  --edge:#0b0f13; --p0:#2bb3a6; --p1:#f0b83c; --p2:#ec6f88; color-scheme:dark}
+  --edge:#0b0f13; --p0:#2bb3a6; --p1:#f0b83c; --p2:#ec6f88; --p3:#a68cf5; color-scheme:dark}
 html,body{background:var(--bg);color:var(--ink)}
 body{font-family:var(--f-body);font-size:15px;line-height:1.55}
 .wrap{max-width:720px;margin:0 auto;padding-block:24px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
@@ -42,6 +42,10 @@ button{font:inherit;font-size:14px;padding:8px 14px;border:1px solid var(--line)
 button:hover{border-color:var(--grid-strong)}
 button:focus-visible,svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .actions{display:flex;gap:8px}
+.stages{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.stages .note{flex:1 1 200px}
+.stages button{min-width:44px}
+.stages button.done:not([aria-pressed="true"]){color:var(--ok);border-color:var(--ok)}
 .primary{background:var(--accent);border-color:var(--accent);color:var(--board);font-weight:600}
 .status{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;min-height:28px}
 #msg{font-weight:600}
@@ -59,7 +63,7 @@ svg#board{display:block;width:100%;height:auto;touch-action:none;user-select:non
 .piece .fill{stroke-width:1.2;stroke-linejoin:round}
 .piece .edge{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round}
 .piece.sel .edge{stroke-width:3.2}
-.p0 .fill{fill:var(--p0);stroke:var(--p0)} .p1 .fill{fill:var(--p1);stroke:var(--p1)} .p2 .fill{fill:var(--p2);stroke:var(--p2)}
+.p0 .fill{fill:var(--p0);stroke:var(--p0)} .p1 .fill{fill:var(--p1);stroke:var(--p1)} .p2 .fill{fill:var(--p2);stroke:var(--p2)} .p3 .fill{fill:var(--p3);stroke:var(--p3)}
 #axis line{stroke:var(--ok);stroke-width:3;stroke-dasharray:10 7;stroke-linecap:round}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0;padding:0;list-style:none}
 .rules li{border-top:2px solid var(--line);padding-top:8px;color:var(--muted);font-size:14px}
@@ -75,7 +79,7 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
   <header>
     <span class="eyebrow">유배지 매치 연습판</span>
     <h1>대칭 퍼즐</h1>
-    <p class="lede">조각 세 개를 옮기고 돌려서 거울처럼 접히는 하나의 도형을 만드세요. 대칭축은 세로, 가로, 대각선 어느 쪽이든 됩니다.</p>
+    <p class="lede">조각들을 옮기고 돌려서 거울처럼 접히는 하나의 도형을 만드세요. 대칭축은 세로, 가로, 대각선 어느 쪽이든 됩니다.</p>
   </header>
 
   <div class="bar">
@@ -83,11 +87,17 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
       <button id="d-easy" data-d="easy">쉬움</button>
       <button id="d-normal" data-d="normal">보통</button>
       <button id="d-hard" data-d="hard">어려움</button>
+      <button id="d-extreme" data-d="extreme">극한</button>
     </div>
     <div class="actions">
       <button id="btn-sol">해답 보기</button>
       <button id="btn-new" class="primary">새 퍼즐</button>
     </div>
+  </div>
+
+  <div class="stages" id="stages" hidden>
+    <div class="seg" id="stage-seg" role="group" aria-label="극한 퍼즐 번호"></div>
+    <p class="note" id="stage-note"></p>
   </div>
 
   <div class="status">
@@ -104,7 +114,8 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
   <ul class="rules">
     <li><strong>옮기기</strong>조각을 끌면 칸에 맞춰 붙습니다. 선택한 조각은 방향키로도 움직입니다.</li>
     <li><strong>돌리기</strong>조각을 탭하거나 <kbd>R</kbd>을 누르면 시계 방향으로 90° 돌아갑니다. 뒤집기는 없습니다.</li>
-    <li><strong>완성 조건</strong>세 조각이 겹치지 않고 변으로 붙어 한 덩어리가 되어야 하며, 선대칭이어야 합니다. 구멍이 있어도 됩니다. 어려움에서는 정답 자체에 구멍이 생길 수 있습니다.</li>
+    <li><strong>완성 조건</strong>모든 조각이 겹치지 않고 변으로 붙어 한 덩어리가 되어야 하며, 선대칭이어야 합니다. 구멍이 있어도 됩니다. 어려움에서는 정답 자체에 구멍이 생길 수 있습니다.</li>
+    <li><strong>극한</strong>직접 고른 고정 퍼즐 5개입니다. 1번은 조각 3개, 2~5번은 4개이고, 정답 모양은 퍼즐마다 하나뿐입니다.</li>
   </ul>
   <p class="note">방송 매치를 가볍게 재현한 팬 제작 연습판이라 실제 규칙과 다를 수 있습니다. 조각은 칸 단위로 움직이고 90°씩 돌아갑니다.</p>
 </div>
@@ -116,7 +127,16 @@ const DIFF={
   easy:  {hw:3,h:4,n:[4,5],  ch:.25,gw:10,gh:9, holes:false},
   normal:{hw:4,h:5,n:[6,8],  ch:.45,gw:12,gh:10,holes:false},
   hard:  {hw:5,h:6,n:[9,12], ch:.6, gw:14,gh:12,holes:true},
+  extreme:{gw:14,gh:12},
 };
+// Fixed puzzles, exhaustively checked to have exactly one solution. Each string is a piece in solved position: "xyq" per quarter.
+const STAGES=[
+  ["111 112 210 211 212 213 220 221 222 223 310 311 312 313 320 321 322 323","000 001 002 003 010 011 012 013 100 101 102 103 110 113 200 201 202 203 300 301 302 303","020 021 022 023 030 031 032 033 120 121 122 123 130 131 132 133 230 231 232 233 330 333"],
+  ["210 211 212 213 220 221 222 223 310 311 312 313 410 411 412 413","231 232 320 321 322 323 330 331 332 333 430 431 432 433","000 001 002 003 010 011 012 013 020 021 022 023 030 031 032 033 100 101 102 103","040 041 042 043 110 111 112 113 120 121 122 123 130 131 132 133 140 141 142 143 230 233"],
+  ["030 031 032 033 110 111 112 113 120 121 122 123 130 131 132 133 140 141 142 143","222 223 230 231 232 233 320 321 322 323 330 331 332 333 422 423 430 431 432 433","300 301 302 303 310 311 312 313 400 401 402 403 410 411 412 413 420 421","100 101 102 103 200 201 202 203 210 211 212 213 220 221"],
+  ["010 011 012 013 020 021 022 023 030 031 032 033 110 111 112 113","230 231 232 233 310 311 312 313 320 321 322 323 330 331 332 333 410 413","120 121 122 123 130 131 132 133 140 143 210 211 212 213 220 221 222 223","001 002 100 101 102 103 200 201 202 203 300 301 302 303"],
+  ["220 221 222 223 230 231 232 233 330 331 332 333 340 341 342 343 430 431 432 433","021 022 030 031 032 033 120 121 122 123 130 131 132 133 140 141 142 143 240 241 242 243","010 011 012 013 020 023 100 101 102 103 110 111 112 113 200 201 202 203 300 301 302 303 400 401 402 403","210 211 212 213 310 311 312 313 320 321 322 323 410 411 412 413 420 421 422 423"],
+].map(s=>s.map(p=>p.split(" ").map(c=>[...c].map(Number))));
 // quarter = [cellX, cellY, q]  q: 0=N 1=E 2=S 3=W triangle of the cell
 const NB=[[0,-1,2],[1,0,3],[0,1,0],[-1,0,1]];
 const K=(x,y,q)=>x+","+y+","+q;
@@ -214,19 +234,19 @@ const REFL=[
 ];
 
 // ---------- state ----------
-let diff="normal",GW=12,GH=10,pieces=[],sel=null,t0=0,elapsed=0,running=false,solved=false,gaveUp=false;
-try{const d=localStorage.getItem("sym-diff");if(d&&DIFF[d])diff=d}catch(e){}
+let diff="normal",GW=12,GH=10,pieces=[],sel=null,t0=0,elapsed=0,running=false,solved=false,gaveUp=false,stage=0;
+try{const s=+localStorage.getItem("sym-stage");if(STAGES[s])stage=s;const d=localStorage.getItem("sym-diff");if(d&&DIFF[d])diff=d}catch(e){}
 const $=id=>document.getElementById(id);
 const svg=$("board"),gPieces=$("pieces"),gAxis=$("axis"),gGrid=$("grid");
 const cur=p=>p.rots[p.rot].map(([x,y,q])=>[x+p.ox,y+p.oy,q]);
 
 function newGame(){
   const cfg=DIFF[diff];GW=cfg.gw;GH=cfg.gh;
-  let pq=null;while(!pq)pq=generate(cfg);
+  let pq=diff==="extreme"?STAGES[stage]:null;while(!pq)pq=generate(cfg);
   const all=pq.flat(),[mx,my]=mins(all);let Mx=0,My=0;for(const[x,y]of all){Mx=Math.max(Mx,x);My=Math.max(My,y)}
   const sx=Math.floor((GW-(Mx-mx+1))/2)-mx,sy=Math.floor((GH-(My-my+1))/2)-my;
   pieces=pq.map((qs,i)=>{const[a,b]=mins(qs);const rots=[norm(qs)];for(let r=1;r<4;r++)rots.push(rot90(rots[r-1]));return{id:i,rots,rot:0,ox:0,oy:0,sol:{ox:a+sx,oy:b+sy}}});
-  scatter();
+  gPieces.innerHTML="";scatter();
   sel=null;solved=false;gaveUp=false;elapsed=0;t0=performance.now();running=true;
   drawGrid();renderAll();check();showBest();
   const m=$("msg");m.textContent="조각을 끌어서 맞춰 보세요";m.dataset.s="";
@@ -311,9 +331,10 @@ function check(){
 const fmt=ms=>{const s=ms/1000,mm=Math.floor(s/60),ss=(s%60).toFixed(1).padStart(4,"0");return String(mm).padStart(2,"0")+":"+ss};
 function tick(){$("time").textContent=fmt(running?performance.now()-t0:elapsed)}
 setInterval(()=>{if(running)tick()},100);
-function getBest(){try{const v=localStorage.getItem("sym-best-"+diff);return v?+v:null}catch(e){return null}}
-function saveBest(ms){const b=getBest();if(b===null||ms<b){try{localStorage.setItem("sym-best-"+diff,String(ms))}catch(e){}}showBest()}
-function showBest(){const b=getBest();$("best").textContent=b===null?"—":fmt(b)}
+const bestKey=()=>"sym-best-"+diff+(diff==="extreme"?"-"+(stage+1):"");
+function getBest(){try{const v=localStorage.getItem(bestKey());return v?+v:null}catch(e){return null}}
+function saveBest(ms){const b=getBest();if(b===null||ms<b){try{localStorage.setItem(bestKey(),String(ms))}catch(e){}}showBest()}
+function showBest(){const b=getBest();$("best").textContent=b===null?"—":fmt(b);syncStages()}
 
 // ---------- interaction ----------
 function clamp(p){const[w,h]=dims(p.rots[p.rot]);p.ox=Math.max(0,Math.min(GW-w,p.ox));p.oy=Math.max(0,Math.min(GH-h,p.oy))}
@@ -350,16 +371,37 @@ svg.addEventListener("keydown",e=>{
   const p=pieces[sel];const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(mv){p.ox+=mv[0];p.oy+=mv[1];clamp(p)}
   else if(e.key==="r"||e.key==="R"||e.key===" ")rotate(p);
-  else if(e.key==="Tab"&&!e.shiftKey&&sel<2){select(sel+1);e.preventDefault();return}
+  else if(e.key==="Tab"&&!e.shiftKey&&sel<pieces.length-1){select(sel+1);e.preventDefault();return}
   else return;
   e.preventDefault();renderPiece(p);check();
 });
 
-document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
+document.querySelectorAll("[data-d]").forEach(b=>b.addEventListener("click",()=>{
   diff=b.dataset.d;try{localStorage.setItem("sym-diff",diff)}catch(e){}
   syncSeg();newGame();
 }));
-function syncSeg(){document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.d===diff)))}
+function syncSeg(){
+  document.querySelectorAll("[data-d]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.d===diff)));
+  $("stages").hidden=diff!=="extreme";
+  $("btn-new").textContent=diff==="extreme"?"다시 섞기":"새 퍼즐";
+}
+STAGES.forEach((_,i)=>{
+  const b=document.createElement("button");
+  b.addEventListener("click",()=>{stage=i;try{localStorage.setItem("sym-stage",i)}catch(e){}newGame()});
+  $("stage-seg").appendChild(b);
+});
+// a stage counts as cleared once it has a best time (viewing the solution never records one)
+function syncStages(){
+  let done=0;
+  [...$("stage-seg").children].forEach((b,i)=>{
+    let ok=false;try{ok=localStorage.getItem("sym-best-extreme-"+(i+1))!==null}catch(e){}
+    if(ok)done++;
+    b.textContent=(i+1)+(ok?" ✓":"");b.classList.toggle("done",ok);
+    b.setAttribute("aria-label",`극한 ${i+1}번${ok?" 완료":""}`);
+    b.setAttribute("aria-pressed",String(i===stage));
+  });
+  $("stage-note").textContent=`조각 ${STAGES[stage].length}개 · 정답 하나 · ${done}/${STAGES.length} 완료`;
+}
 $("btn-new").addEventListener("click",newGame);
 $("btn-sol").addEventListener("click",()=>{
   if(!solved){gaveUp=true;running=false;elapsed=performance.now()-t0;tick()}
